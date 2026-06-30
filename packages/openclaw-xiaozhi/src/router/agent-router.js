@@ -575,10 +575,12 @@ export class XiaozhiAgentRouter {
   resolveTargetAgent(cfg, accountId, accountConfig, peerId) {
     const runtimeOverride = this.overrides.get(accountId, peerId);
     const staticBinding = resolveStaticBinding(accountConfig, peerId);
+    const configuredDefault =
+      accountConfig?.defaultAgentId ?? cfg?.channels?.xiaozhi?.defaultAgentId;
     const defaultAgentId =
-      accountConfig?.defaultAgentId ??
-      cfg?.channels?.xiaozhi?.defaultAgentId ??
-      this.resolveFallbackAgentId(cfg);
+      typeof configuredDefault === "string" && configuredDefault.trim()
+        ? configuredDefault.trim()
+        : this.resolveFallbackAgentId(cfg); // 空/未配 → 跟随网关默认员工
     const selectedAgentId = runtimeOverride || staticBinding || defaultAgentId;
     return this.resolveAgentConfig(cfg, selectedAgentId);
   }
@@ -616,6 +618,16 @@ export class XiaozhiAgentRouter {
 
   resolveFallbackAgentId(cfg) {
     const agents = Array.isArray(cfg?.agents?.list) ? cfg.agents.list : [];
+    const defaultAgent = agents.find(
+      (a) =>
+        a &&
+        (a.default === true || a.isDefault === true) &&
+        typeof a.id === "string" &&
+        a.id.trim()
+    );
+    if (defaultAgent) {
+      return defaultAgent.id.trim();
+    }
     if (agents.length > 0 && typeof agents[0]?.id === "string") {
       return agents[0].id;
     }
